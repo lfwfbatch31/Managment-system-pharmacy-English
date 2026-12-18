@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pharmacy Pro - Hafizul</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#0f172a;color:#fff}
+.top{background:#1e293b;padding:12px;text-align:center;position:sticky;top:0;z-index:10}
+.top b{font-size:18px}.top span{font-size:12px;color:#94a3b8}
+.card{background:#1e293b;margin:12px;padding:14px;border-radius:14px}
+input,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:15px}
+button{width:100%;padding:13px;border:0;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer;margin-top:6px}
+.b1{background:#22c55e;color:#000}.b2{background:#3b82f6;color:#fff}.b3{background:#f59e0b;color:#000}.b4{background:#ef4444;color:#fff}.b5{background:#25D366;color:#000}
+.small{font-size:12px;color:#94a3b8}.lic{background:#0f172a;padding:12px;border-radius:12px;margin-top:10px;border:1px solid #334155}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700}
+.green{background:#22c55e;color:#000}.red{background:#ef4444;color:#fff}.yellow{background:#f59e0b;color:#000}
+.row{display:flex;gap:6px}.row button{flex:1;padding:9px;font-size:13px}
+.expiry{background:#fef3c7;color:#000;padding:10px;border-radius:10px;margin:10px 0;font-weight:700;text-align:center}
+.expiryRed{background:#fee2e2;color:#b91c1c;padding:10px;border-radius:10px;margin:10px 0;font-weight:700;text-align:center}
+.waBox{background:#dcfce7;color:#000;padding:10px;border-radius:10px;text-align:center;margin-top:8px}
+a{color:#000;text-decoration:none;font-weight:700}
+</style>
+</head>
+<body>
+<div class="top"><b>💊 Pharmacy Pro</b><br><span>Hafizul - Owner Panel</span></div>
+
+<div id="pLogin" class="card">
+<h3>🔐 Login</h3>
+<input id="u" placeholder="Username - hafizul"><input id="p" type="password" placeholder="Password - hafizul2233">
+<button class="b1" onclick="login()">Login (Owner)</button>
+<div class="small" style="margin-top:8px">Buyer: Just open your license link - no login needed.</div>
+</div>
+
+<div id="pOwner" class="card" style="display:none">
+<h3>👑 Owner Panel - Hafizul</h3>
+<div class="small">WhatsApp: +8801960137434 | <a href="https://wa.me/8801960137434" target="_blank">Open WhatsApp</a></div>
+<hr>
+<h4>🔑 Create New License</h4>
+<input id="shop" placeholder="Shop Name - e.g. City Pharmacy">
+<input id="gmail" placeholder="Buyer Gmail - test@gmail.com">
+<select id="typ"><option value="lifetime">Lifetime - $50</option><option value="1year">1 Year - $25</option><option value="6month">6 Months - $15</option></select>
+<button class="b1" onclick="makeLic()">✅ Create License + Get Link</button>
+<div id="newLink" style="margin-top:10px"></div>
+<hr>
+<h4>📋 All Licenses - Who took for how long?</h4>
+<div id="licList"></div>
+<button class="b4" onclick="logout()">Logout</button>
+</div>
+
+<div id="pBuyer" class="card" style="display:none">
+<div id="buyerHead"></div>
+<div id="buyerExpiry"></div>
+<div id="buyerWA"></div>
+<h3>💊 Sell Medicine</h3>
+<input id="mName" placeholder="Medicine Name"><input id="mPrice" type="number" placeholder="Price $"><input id="mQty" type="number" placeholder="Qty" value="1">
+<button class="b2" onclick="addSale()">➕ Add Sale</button>
+<button class="b5" onclick="openWA()">📱 Message Owner on WhatsApp</button>
+<h4>Today Sales</h4><div id="sales"></div>
+<div id="total" style="font-weight:800;margin-top:8px"></div>
+<button class="b3" onclick="printBill()">🖨️ Print Bill / Voucher</button>
+</div>
+
+<script>
+var OWNER_WA='8801960137434';
+var OWNER_WA_SHOW='+8801960137434';
+var OWNER_USER='hafizul', OWNER_PASS='hafizul2233';
+var DB_KEY='hafizul_pharmacy_v2_en';
+function waLink(msg){return 'https://wa.me/'+OWNER_WA+'?text='+encodeURIComponent(msg||'Hello, my pharmacy app is not working. Please help. Shop: '+(localStorage.getItem('myShop')||''));}
+function openWA(){window.open(waLink(),'_blank');}
+function loadDB(){try{return JSON.parse(localStorage.getItem(DB_KEY)||'{"lics":[],"sales":[]}')}catch(e){return {lics:[],sales:[]}}}
+function saveDB(d){localStorage.setItem(DB_KEY,JSON.stringify(d))}
+function fmt(ts){var d=new Date(ts);return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()}
+function pkgName(t){if(t=='lifetime')return 'Lifetime';if(t=='1year')return '1 Year';if(t=='6month')return '6 Months';return t}
+function pkgPrice(t){if(t=='lifetime')return '$50';if(t=='1year')return '$25';return '$15'}
+function expiryFor(type,created){if(type=='lifetime')return created+100*365*24*3600*1000;if(type=='1year')return created+365*24*3600*1000;if(type=='6month')return created+182*24*3600*1000;return created+365*24*3600*1000}
+function daysLeft(exp){return Math.ceil((exp-Date.now())/(24*3600*1000))}
+
+var params=new URLSearchParams(location.search);
+var linkLic=params.get('lic');
+if(linkLic){ checkLic(linkLic); }
+function login(){
+  if(document.getElementById('u').value.trim()==OWNER_USER && document.getElementById('p').value==OWNER_PASS){
+    document.getElementById('pLogin').style.display='none';document.getElementById('pOwner').style.display='block';renderLics();
+  }else alert('Wrong Username / Password!');
+}
+function logout(){location.href=location.pathname}
+
+function makeLic(){
+  var shop=document.getElementById('shop').value.trim(), gmail=document.getElementById('gmail').value.trim(), typ=document.getElementById('typ').value;
+  if(!shop||!gmail) return alert('Enter Shop + Gmail!');
+  var db=loadDB(); var created=Date.now(); var exp=expiryFor(typ,created);
+  var code='HF-'+Math.floor(1000+Math.random()*9000)+'-'+shop.substring(0,3).toUpperCase().replace(/[^A-Z]/g,'X');
+  var lic={code:code,shop:shop,gmail:gmail,typ:typ,created:created,expiry:exp,blocked:false,device:''};
+  db.lics.push(lic); saveDB(db);
+  var link=location.origin+location.pathname+'?lic='+code;
+  document.getElementById('newLink').innerHTML='<div class="lic"><b>✅ Done!</b><br>License: <b>'+code+'</b><br>Package: <b>'+pkgName(typ)+' - '+pkgPrice(typ)+'</b><br>Bought: '+fmt(created)+'<br>Expires: <b>'+fmt(exp)+'</b> - Left <b>'+daysLeft(exp)+' days</b><br><br>Link:<br><input value="'+link+'" readonly onclick="this.select()"><button class="b2" onclick="navigator.clipboard.writeText(\''+link+'\');alert(\'Link copied!\')">📋 Copy Link</button><button class="b5" onclick="window.open(\'https://wa.me/?text=\'+encodeURIComponent(\'Your Pharmacy App Link: '+link+'\'),\'_blank\')">📱 Send via WhatsApp</button></div>';
+  renderLics();
+}
+
+function renderLics(){
+  var db=loadDB(); var h='';
+  if(db.lics.length==0) h='<div class="small">No licenses yet.</div>';
+  db.lics.slice().reverse().forEach(function(l){
+    var exp=l.expiry||expiryFor(l.typ,l.created||Date.now());
+    var dl=daysLeft(exp); var expTxt=dl<0?'⛔ EXPIRED!':'Left: '+dl+' days';
+    var badge=l.blocked?'<span class="badge red">Blocked</span>':'<span class="badge green">Active</span>';
+    var expBadge=dl<0?'<span class="badge red">Expired</span>':dl<=10?'<span class="badge yellow">⚠️ '+dl+' days left</span>':'<span class="badge green">'+dl+' days left</span>';
+    h+='<div class="lic"><b>'+l.shop+'</b> '+badge+' '+expBadge+'<br><span class="small">'+l.gmail+' | '+l.code+'</span><br>📦 Package: <b>'+pkgName(l.typ)+' - '+pkgPrice(l.typ)+'</b><br>📅 Bought: '+fmt(l.created)+' | Expires: <b>'+fmt(exp)+'</b><br>⏰ '+expTxt+' | 📱 Device: '+(l.device||'Empty')+'<div class="row"><button class="b3" onclick="toggleBlock(\''+l.code+'\')">'+(l.blocked?'Unblock':'Block')+'</button><button class="b2" onclick="releaseDev(\''+l.code+'\')">Release</button><button class="b4" onclick="delLic(\''+l.code+'\')">Delete</button></div></div>';
+  });
+  document.getElementById('licList').innerHTML=h;
+}
+function toggleBlock(code){var db=loadDB();var l=db.lics.find(x=>x.code==code);if(l){l.blocked=!l.blocked;saveDB(db);renderLics();}}
+function releaseDev(code){var db=loadDB();var l=db.lics.find(x=>x.code==code);if(l){l.device='';saveDB(db);alert('Device released! Now new phone will work.');renderLics();}}
+function delLic(code){if(!confirm('Delete?'))return;var db=loadDB();db.lics=db.lics.filter(x=>x.code!=code);saveDB(db);renderLics();}
+
+function checkLic(code){
+  var db=loadDB(); var l=db.lics.find(x=>x.code==code);
+  document.getElementById('pLogin').style.display='none';
+  if(!l){document.getElementById('pBuyer').style.display='block';document.getElementById('buyerHead').innerHTML='<div class="expiryRed">⚠️ Server Problem! Please try again later!</div><div class="waBox"><a href="'+waLink()+'" target="_blank">📱 Contact on WhatsApp - '+OWNER_WA_SHOW+'</a></div>';return;}
+  // BLOCKED - CUSTOMER WILL NOT KNOW! SHOWS SERVER PROBLEM
+  if(l.blocked){document.getElementById('pBuyer').style.display='block';document.getElementById('buyerHead').innerHTML='<h3>💊 '+l.shop+'</h3>';document.getElementById('buyerExpiry').innerHTML='<div class="expiryRed">⚠️ Server Problem!<br>Please try again after some time!</div><div class="waBox"><a href="'+waLink('Hello, my app is not working. Shop: '+l.shop)+'" target="_blank">📱 Message Owner on WhatsApp - '+OWNER_WA_SHOW+'</a></div>';return;}
+  var exp=l.expiry||expiryFor(l.typ,l.created||Date.now());
+  if(Date.now()>exp){document.getElementById('pBuyer').style.display='block';document.getElementById('buyerHead').innerHTML='<h3>💊 '+l.shop+'</h3>';document.getElementById('buyerExpiry').innerHTML='<div class="expiryRed">⏰ Your License Has Expired!<br>Expired on: '+fmt(exp)+'<br>Contact to renew!</div><div class="waBox"><a href="'+waLink('Hello, my license expired. I want to renew. Shop: '+l.shop)+'" target="_blank">📱 Renew on WhatsApp - '+OWNER_WA_SHOW+'</a></div>';return;}
+  var devId=localStorage.getItem('myDevice')||('D'+Math.floor(Math.random()*1000000)); localStorage.setItem('myDevice',devId);
+  if(!l.device){l.device=devId;saveDB(db);}
+  else if(l.device!==devId){document.getElementById('pBuyer').style.display='block';document.getElementById('buyerHead').innerHTML='<h3>💊 '+l.shop+'</h3>';document.getElementById('buyerExpiry').innerHTML='<div class="expiryRed">⚠️ This license is running on another phone!<br>Ask owner to release device.</div><div class="waBox"><a href="'+waLink('I want to use on new phone. Please release device. Shop: '+l.shop)+'" target="_blank">📱 Message Owner on WhatsApp</a></div>';return;}
+  localStorage.setItem('myShop',l.shop); localStorage.setItem('myLic',l.code);
+  document.getElementById('pBuyer').style.display='block';
+  var dl=daysLeft(exp);
+  document.getElementById('buyerHead').innerHTML='<h3>💊 '+l.shop+' ✅</h3><div class="small">License: '+l.code+' | Package: '+pkgName(l.typ)+'</div>';
+  var expHtml=dl<=10?'<div class="expiryRed">⚠️ Warning! Only '+dl+' days left!<br>Expires: '+fmt(exp)+'<br>Renew soon!</div>':'<div class="expiry">📅 Your App Will Expire On: '+fmt(exp)+'<br>Days Left: '+dl+' days | Package: '+pkgName(l.typ)+'</div>';
+  document.getElementById('buyerExpiry').innerHTML=expHtml;
+  document.getElementById('buyerWA').innerHTML='<div class="waBox"><a href="'+waLink()+'" target="_blank">📱 Owner WhatsApp: '+OWNER_WA_SHOW+'</a></div>';
+  renderSales();
+}
+
+function addSale(){
+  var n=document.getElementById('mName').value, pr=parseFloat(document.getElementById('mPrice').value||0), q=parseFloat(document.getElementById('mQty').value||1);
+  if(!n||!pr) return alert('Enter Name + Price!');
+  var db=loadDB(); db.sales.push({n:n,pr:pr,q:q,t:Date.now()}); saveDB(db);
+  document.getElementById('mName').value='';document.getElementById('mPrice').value='';renderSales();
+}
+function renderSales(){
+  var db=loadDB(); var h=''; var tot=0;
+  db.sales.slice().reverse().slice(0,20).forEach(function(s){var amt=s.pr*s.q;tot+=amt;h+='<div>'+s.n+' x '+s.q+' = $'+amt+'</div>'});
+  document.getElementById('sales').innerHTML=h||'<div class="small">No sales yet.</div>';
+  document.getElementById('total').innerText='Total: $'+tot;
+}
+function printBill(){window.print();}
+</script>
+</body>
+</html>
